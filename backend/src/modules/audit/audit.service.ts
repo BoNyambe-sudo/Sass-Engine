@@ -23,6 +23,24 @@ export class AuditService {
     });
   }
 
+  async getLogs(page: number, limit: number, orgId: string) {
+    const safePage = Math.max(1, page);
+    const safeLimit = Math.min(100, Math.max(1, limit));
+    const query = { organizationId: orgId };
+    const [items, total] = await Promise.all([
+      this.database
+        .getModel<AuditLog>('AuditLog')
+        .find(query)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((safePage - 1) * safeLimit)
+        .limit(safeLimit)
+        .populate('actorId', 'name email')
+        .lean(),
+      this.database.getModel<AuditLog>('AuditLog').countDocuments(query),
+    ]);
+    return { items, page: safePage, limit: safeLimit, total };
+  }
+
   private redact(metadata: Record<string, unknown>): Record<string, unknown> {
     return Object.fromEntries(
       Object.entries(metadata)

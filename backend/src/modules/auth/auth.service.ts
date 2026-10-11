@@ -21,25 +21,6 @@ import {
   User,
 } from '../database/models.js';
 
-const tokenHash = (token: string) =>
-  createHash('sha256').update(token).digest('hex');
-
-function accessTokenExpiry(): AccessTokenExpiry {
-  const configured = process.env.JWT_EXPIRY ?? '15m';
-  switch (configured) {
-    case '5m':
-      return '5m';
-    case '15m':
-      return '15m';
-    case '30m':
-      return '30m';
-    case '1h':
-      return '1h';
-    default:
-      throw new Error('JWT_EXPIRY must be one of 5m, 15m, 30m, or 1h');
-  }
-}
-
 @Injectable()
 export class AuthService {
   constructor(
@@ -97,9 +78,9 @@ export class AuthService {
           .deleteOne({ organizationId: organization._id });
         await this.database
           .getModel('Organization')
-          .deleteOne({ _id: organization._id });
+          .findByIdAndDelete(organization._id);
       }
-      if (user) await users.deleteOne({ _id: user._id });
+      if (user) await users.findByIdAndDelete(user._id);
       if ((error as { code?: number }).code === 11000) {
         throw new ConflictException(
           'An account with this email already exists',
@@ -120,7 +101,7 @@ export class AuthService {
       );
     } catch (error) {
       await this.database.getModel<OneTimeToken>('OneTimeToken').deleteOne({
-        tokenHash: tokenHash(verificationToken),
+        tokenHash: this.tokenHash(verificationToken),
       });
       await this.database
         .getModel<Membership>('Membership')
@@ -128,10 +109,10 @@ export class AuthService {
       await this.database
         .getModel('Subscription')
         .deleteOne({ organizationId: organization._id });
-      await this.database.getModel<Organization>('Organization').deleteOne({
-        _id: organization._id,
-      });
-      await users.deleteOne({ _id: user._id });
+      await this.database
+        .getModel<Organization>('Organization')
+        .findByIdAndDelete(organization._id);
+      await users.findByIdAndDelete(user._id);
       throw error;
     }
     const session = await this.createSession(
@@ -209,7 +190,7 @@ export class AuthService {
     const session = await sessions
       .findOneAndUpdate(
         {
-          tokenHash: tokenHash(rawToken),
+          tokenHash: this.tokenHash(rawToken),
           revokedAt: null,
           expiresAt: { $gt: new Date() },
         },
@@ -252,7 +233,7 @@ export class AuthService {
     const session = await this.database
       .getModel<RefreshSession>('RefreshSession')
       .findOneAndUpdate(
-        { tokenHash: tokenHash(rawToken), revokedAt: null },
+        { tokenHash: this.tokenHash(rawToken), revokedAt: null },
         { $set: { revokedAt: new Date() } },
         { returnDocument: 'after' },
       );
@@ -275,6 +256,14 @@ export class AuthService {
     );
   }
 
+  async logoutAll(userId: string): Promise<void> {
+    if (!userId) return;
+
+    await this.database
+      .getModel<RefreshSession>('RefreshSession')
+      .updateMany({ userId }, { $set: { revokedAt: new Date() } });
+  }
+
   async forgotPassword(email: string) {
     const user = await this.database
       .getModel<User>('User')
@@ -288,7 +277,7 @@ export class AuthService {
         await this.email.sendPasswordReset(user.email, user.name, resetToken);
       } catch (error) {
         await this.database.getModel<OneTimeToken>('OneTimeToken').deleteOne({
-          tokenHash: tokenHash(resetToken),
+          tokenHash: this.tokenHash(resetToken),
         });
         throw error;
       }
@@ -304,7 +293,7 @@ export class AuthService {
     const passwordHash = await bcrypt.hash(password, 12);
     await this.database
       .getModel<User>('User')
-      .updateOne({ _id: record.userId }, { passwordHash });
+      .findByIdAndUpdate(record.userId, { passwordHash });
     await this.database
       .getModel<RefreshSession>('RefreshSession')
       .updateMany(
@@ -334,7 +323,7 @@ export class AuthService {
     const record = await this.consumeOneTimeToken(token, 'verify-email');
     await this.database
       .getModel<User>('User')
-      .updateOne({ _id: record.userId }, { emailVerifiedAt: new Date() });
+      .findByIdAndUpdate(record.userId, { emailVerifiedAt: new Date() });
     const memberships = await this.database
       .getModel<Membership>('Membership')
       .find({ userId: record.userId })
@@ -355,7 +344,7 @@ export class AuthService {
   }
 
   async acceptInvitation(token: string, name: string, password: string) {
-    const hash = tokenHash(token);
+    const hash = this.tokenHash(token);
     const invitation = await this.database
       .getModel<Invitation>('Invitation')
       .findOne({
@@ -401,7 +390,7 @@ export class AuthService {
           expiresAt: { $gt: new Date() },
         },
         { $set: { acceptedAt: new Date() } },
-        { returnDocument: 'before' },
+        { returnDocument: 'after' },
       );
     if (!accepted) {
       throw new UnauthorizedException(
@@ -456,17 +445,17 @@ export class AuthService {
         {
           role,
           invitedBy,
-          tokenHash: tokenHash(token),
+          tokenHash: this.tokenHash(token),
           expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
         },
-        { upsert: true, returnDocument: 'before', setDefaultsOnInsert: true },
+        { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true },
       );
     try {
       await this.email.sendInvitation(email.trim().toLowerCase(), token);
     } catch (error) {
-      await this.database.getModel<Invitation>('Invitation').deleteOne({
-        _id: invitation?._id,
-      });
+      await this.database
+        .getModel<Invitation>('Invitation')
+        .findByIdAndDelete(invitation?._id);
       throw error;
     }
     return {
@@ -481,7 +470,7 @@ export class AuthService {
     const token = randomBytes(32).toString('base64url');
     await this.database.getModel<OneTimeToken>('OneTimeToken').create({
       userId,
-      tokenHash: tokenHash(token),
+      tokenHash: this.tokenHash(token),
       type,
       expiresAt: new Date(Date.now() + 60 * 60 * 1000),
     });
@@ -493,13 +482,13 @@ export class AuthService {
       .getModel<OneTimeToken>('OneTimeToken')
       .findOneAndUpdate(
         {
-          tokenHash: tokenHash(token),
+          tokenHash: this.tokenHash(token),
           type,
           consumedAt: null,
           expiresAt: { $gt: new Date() },
         },
         { consumedAt: new Date() },
-        { returnDocument: 'before' },
+        { returnDocument: 'after' },
       )
       .select('+tokenHash');
     if (!record) throw new UnauthorizedException('Token is invalid or expired');
@@ -514,17 +503,17 @@ export class AuthService {
     }
     await this.database.getModel<RefreshSession>('RefreshSession').create({
       userId: user._id,
-      tokenHash: tokenHash(refreshToken),
+      tokenHash: this.tokenHash(refreshToken),
       expiresAt: new Date(Date.now() + expiryDays * 24 * 60 * 60 * 1000),
     });
     const accessToken = await this.jwtService.signAsync(
       { sub: user._id.toString(), email: user.email },
-      { expiresIn: accessTokenExpiry() },
+      { expiresIn: this.accessTokenExpiry() },
     );
     return {
       accessToken,
       refreshToken,
-      expiresIn: accessTokenExpiry(),
+      expiresIn: this.accessTokenExpiry(),
       role,
       organizationId,
     };
@@ -537,5 +526,24 @@ export class AuthService {
       email: user.email,
       emailVerified: Boolean(user.emailVerifiedAt),
     };
+  }
+
+  private tokenHash = (token: string) =>
+    createHash('sha256').update(token).digest('hex');
+
+  private accessTokenExpiry(): AccessTokenExpiry {
+    const configured = process.env.JWT_EXPIRY ?? '15m';
+    switch (configured) {
+      case '5m':
+        return '5m';
+      case '15m':
+        return '15m';
+      case '30m':
+        return '30m';
+      case '1h':
+        return '1h';
+      default:
+        throw new Error('JWT_EXPIRY must be one of 5m, 15m, 30m, or 1h');
+    }
   }
 }

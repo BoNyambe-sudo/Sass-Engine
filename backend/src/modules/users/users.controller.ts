@@ -41,6 +41,12 @@ export class UsersController {
     return this.users.getInvitations(auth.organizationId);
   }
 
+  @Post('invitations')
+  @Roles('ADMIN', 'MANAGER')
+  async invite(@CurrentAuth() auth: AuthContext, @Body() dto: InviteDto) {
+    return this.users.invite(auth, dto.email, dto.role);
+  }
+
   @Delete('invitations/:invitationId')
   @Roles('ADMIN', 'MANAGER')
   async revokeInvitation(
@@ -48,12 +54,6 @@ export class UsersController {
     @Param('invitationId') invitationId: string,
   ) {
     return this.users.revokeInvitation(auth, invitationId);
-  }
-
-  @Post('invitations')
-  @Roles('ADMIN', 'MANAGER')
-  async invite(@CurrentAuth() auth: AuthContext, @Body() dto: InviteDto) {
-    return this.users.invite(auth, dto.email, dto.role);
   }
 
   @Patch(':userId/role')

@@ -22,7 +22,6 @@ const environmentSchema = z
     JWT_EXPIRY: z.enum(accessTokenExpiries).default('15m'),
     JWT_REFRESH_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     FRONTEND_URL: z
-      .string()
       .url()
       .refine((value) => ['http:', 'https:'].includes(new URL(value).protocol))
       .default('http://localhost:4200'),
@@ -33,9 +32,9 @@ const environmentSchema = z
     STRIPE_PRICE_STARTER: z.string().optional(),
     STRIPE_PRICE_GROWTH: z.string().optional(),
     STRIPE_PRICE_SCALE: z.string().optional(),
-    STRIPE_CHECKOUT_SUCCESS_URL: z.string().url().optional(),
-    STRIPE_CHECKOUT_CANCEL_URL: z.string().url().optional(),
-    STRIPE_PORTAL_RETURN_URL: z.string().url().optional(),
+    STRIPE_CHECKOUT_SUCCESS_URL: z.url().optional(),
+    STRIPE_CHECKOUT_CANCEL_URL: z.url().optional(),
+    STRIPE_PORTAL_RETURN_URL: z.url().optional(),
   })
   .superRefine((environment, context) => {
     if (

@@ -12,7 +12,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AccessTokenGuard, CurrentAuth } from './auth.context.js';
-import type { AuthContext } from './auth.context.js';
+import type { AuthContext, AuthenticatedRequest } from './auth.context.js';
 import {
   AcceptInvitationDto,
   ForgotPasswordDto,
@@ -80,6 +80,19 @@ export class AuthController {
     @Res({ passthrough: true }) response: Response,
   ) {
     await this.authService.logout(request.cookies?.refresh_token);
+    const { maxAge: _maxAge, ...cookieOptions } = refreshCookie;
+    response.clearCookie('refresh_token', cookieOptions);
+    return { message: 'Signed out.' };
+  }
+
+  @Post('logout-all')
+  @UseGuards(AccessTokenGuard)
+  @HttpCode(HttpStatus.OK)
+  async logoutAll(
+    @CurrentAuth() auth: AuthContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    await this.authService.logoutAll(auth.userId);
     const { maxAge: _maxAge, ...cookieOptions } = refreshCookie;
     response.clearCookie('refresh_token', cookieOptions);
     return { message: 'Signed out.' };

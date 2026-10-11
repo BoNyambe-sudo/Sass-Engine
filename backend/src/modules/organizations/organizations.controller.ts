@@ -16,43 +16,16 @@ import {
 import type { AuthContext } from '../auth/auth.context.js';
 import { UpdateOrganizationDto } from '../auth/auth.dto.js';
 import { AuditService } from '../audit/audit.service.js';
-import { DatabaseService } from '../database/database.service.js';
-import { Membership, Organization, Subscription } from '../database/models.js';
+import { OrganizationsService } from './organizations.service.js';
 
 @Controller('organizations')
 @UseGuards(AccessTokenGuard, RolesGuard)
 export class OrganizationsController {
-  constructor(
-    private readonly database: DatabaseService,
-    private readonly audit: AuditService,
-  ) {}
+  constructor(private readonly organizationService: OrganizationsService) {}
 
   @Get('current')
   async current(@CurrentAuth() auth: AuthContext) {
-    const organization = await this.database
-      .getModel<Organization>('Organization')
-      .findById(auth.organizationId)
-      .select('name slug createdAt')
-      .lean();
-    if (!organization) throw new NotFoundException('Organization not found');
-    const [members, subscription] = await Promise.all([
-      this.database
-        .getModel<Membership>('Membership')
-        .countDocuments({ organizationId: auth.organizationId }),
-      this.database
-        .getModel<Subscription>('Subscription')
-        .findOne({ organizationId: auth.organizationId })
-        .select('plan status currentPeriodEnd')
-        .lean(),
-    ]);
-    return {
-      id: organization._id.toString(),
-      name: organization.name,
-      slug: organization.slug,
-      createdAt: organization.createdAt,
-      memberCount: members,
-      subscription: subscription ?? { plan: 'free', status: 'inactive' },
-    };
+    return this.organizationService.current(auth.organizationId);
   }
 
   @Patch('current')
@@ -64,27 +37,11 @@ export class OrganizationsController {
     if (!dto.name?.trim()) {
       throw new BadRequestException('Organization name is required');
     }
-    const organization = await this.database
-      .getModel<Organization>('Organization')
-      .findOneAndUpdate(
-        { _id: auth.organizationId },
-        { $set: { name: dto.name } },
-        { returnDocument: 'before', runValidators: true },
-      )
-      .select('name slug');
-    if (!organization) throw new NotFoundException('Organization not found');
-    await this.audit.record({
-      organizationId: auth.organizationId,
-      actorId: auth.userId,
-      action: 'organization.updated',
-      targetType: 'organization',
-      targetId: auth.organizationId,
-      metadata: { name: organization.name },
-    });
-    return {
-      id: organization._id.toString(),
-      name: organization.name,
-      slug: organization.slug,
-    };
+
+    return this.organizationService.update(
+      auth.organizationId,
+      dto.name,
+      auth.userId,
+    );
   }
 }

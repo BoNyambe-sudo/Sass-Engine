@@ -67,9 +67,6 @@ export class BillingService {
     if (this.plansCache) return this.plansCache;
 
     const stripe = this.getStripe();
-    const priceIds = PLAN_KEYS.map(
-      (key) => process.env[`STRIPE_PRICE_${key.toUpperCase()}`],
-    ).filter(Boolean) as string[];
 
     const plans = await Promise.all(
       PLAN_KEYS.map(async (key) => {
@@ -312,7 +309,7 @@ export class BillingService {
                 ...(event.type === 'invoice.paid' ? { canceledAt: null } : {}),
               },
             },
-            { returnDocument: 'before' },
+            { returnDocument: 'after' },
           );
         if (updated) {
           await this.audit.record({
@@ -397,7 +394,7 @@ export class BillingService {
           },
           ...(organizationId ? { $setOnInsert: { organizationId } } : {}),
         },
-        { upsert: Boolean(organizationId), returnDocument: 'before' },
+        { upsert: Boolean(organizationId), returnDocument: 'after' },
       );
     if (updated) {
       await this.audit.record({

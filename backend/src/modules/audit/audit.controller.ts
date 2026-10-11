@@ -14,13 +14,13 @@ import {
   RolesGuard,
 } from '../auth/auth.context.js';
 import type { AuthContext } from '../auth/auth.context.js';
-import { DatabaseService } from '../database/database.service.js';
+import { AuditService } from './audit.service.js';
 
 @Controller('audit')
 @UseGuards(AccessTokenGuard, RolesGuard)
 @Roles('ADMIN')
 export class AuditController {
-  constructor(private readonly database: DatabaseService) {}
+  constructor(private readonly auditService: AuditService) {}
 
   @Get('logs')
   async getLogs(
@@ -28,20 +28,6 @@ export class AuditController {
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
   ) {
-    const safePage = Math.max(1, page);
-    const safeLimit = Math.min(100, Math.max(1, limit));
-    const query = { organizationId: auth.organizationId };
-    const [items, total] = await Promise.all([
-      this.database
-        .getModel<AuditLog>('AuditLog')
-        .find(query)
-        .sort({ createdAt: -1, _id: -1 })
-        .skip((safePage - 1) * safeLimit)
-        .limit(safeLimit)
-        .populate('actorId', 'name email')
-        .lean(),
-      this.database.getModel<AuditLog>('AuditLog').countDocuments(query),
-    ]);
-    return { items, page: safePage, limit: safeLimit, total };
+    return this.auditService.getLogs(page, limit, auth.organizationId)
   }
 }
