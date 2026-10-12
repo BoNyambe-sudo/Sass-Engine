@@ -430,6 +430,16 @@ export class App implements OnInit {
     }
   }
 
+  async signOutAll(): Promise<void> {
+    try {
+      await this.api.post('auth/logout-all', {});
+    } finally {
+      this.api.clearSession();
+      this.activeSection.set('overview');
+      this.notice.set('');
+    }
+  }
+
   toggleTheme(): void {
     this.theme.update((value) => (value === 'light' ? 'dark' : 'light'));
   }

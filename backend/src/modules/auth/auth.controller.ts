@@ -12,7 +12,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { AccessTokenGuard, CurrentAuth } from './auth.context.js';
-import type { AuthContext, AuthenticatedRequest } from './auth.context.js';
+import type { AuthContext } from './auth.context.js';
 import {
   AcceptInvitationDto,
   ForgotPasswordDto,
