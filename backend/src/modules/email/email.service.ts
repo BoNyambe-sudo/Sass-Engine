@@ -59,7 +59,7 @@ export class EmailService {
     recipient: string,
     subject: string,
     text: string,
-    developmentToken: string,
+    _developmentToken: string,
   ): Promise<void> {
     const from = process.env.EMAIL_FROM;
     if (!from) {

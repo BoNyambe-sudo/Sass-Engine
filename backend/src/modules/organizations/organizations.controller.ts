@@ -3,7 +3,6 @@ import {
   BadRequestException,
   Controller,
   Get,
-  NotFoundException,
   Patch,
   UseGuards,
 } from '@nestjs/common';
@@ -15,7 +14,6 @@ import {
 } from '../auth/auth.context.js';
 import type { AuthContext } from '../auth/auth.context.js';
 import { UpdateOrganizationDto } from '../auth/auth.dto.js';
-import { AuditService } from '../audit/audit.service.js';
 import { OrganizationsService } from './organizations.service.js';
 
 @Controller('organizations')

@@ -6,7 +6,6 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { AuditLog } from '../database/models.js';
 import {
   AccessTokenGuard,
   CurrentAuth,
@@ -28,6 +27,6 @@ export class AuditController {
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(25), ParseIntPipe) limit: number,
   ) {
-    return this.auditService.getLogs(page, limit, auth.organizationId)
+    return this.auditService.getLogs(page, limit, auth.organizationId);
   }
 }

@@ -47,7 +47,7 @@ const environmentSchema = z
         message: 'JWT_SECRET must not use a sample placeholder in production',
       });
     }
-    
+
     if (
       environment.NODE_ENV === 'production' &&
       environment.MONGODB_URI.startsWith('mongodb://') &&
@@ -61,7 +61,7 @@ const environmentSchema = z
     }
     if (
       environment.NODE_ENV === 'production' &&
-      (!environment.STRIPE_SECRET_KEY)
+      !environment.STRIPE_SECRET_KEY
     ) {
       context.addIssue({
         code: 'custom',

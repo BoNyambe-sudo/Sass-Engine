@@ -133,11 +133,19 @@ export class App implements OnInit {
     }
     if (isBillingSuccess) {
       this.notice.set('Subscription updated successfully!');
-      globalThis.history.replaceState(null, '', globalThis.location.pathname.replace('/billing/success', ''));
+      globalThis.history.replaceState(
+        null,
+        '',
+        globalThis.location.pathname.replace('/billing/success', ''),
+      );
     }
     if (isBillingCancel) {
       this.error.set('Checkout was canceled.');
-      globalThis.history.replaceState(null, '', globalThis.location.pathname.replace('/billing/cancel', ''));
+      globalThis.history.replaceState(
+        null,
+        '',
+        globalThis.location.pathname.replace('/billing/cancel', ''),
+      );
     }
     if (this.resetToken || this.invitationToken) {
       this.api.clearSession();
