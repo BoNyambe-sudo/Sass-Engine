@@ -6,7 +6,7 @@ const apiBase =
   window.location.hostname === 'localhost' ||
   window.location.hostname === '127.0.0.1'
     ? '/api'
-    : 'https://saas-growth-engine-api.onrender.com/api';
+    : 'https://sass-engine.onrender.com/api';
 
 export interface SessionResponse {
   accessToken: string;
