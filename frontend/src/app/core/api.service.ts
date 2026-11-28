@@ -2,7 +2,11 @@ import { Injectable, signal } from '@angular/core';
 import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-const apiBase = '/api';
+const apiBase =
+  window.location.hostname === 'localhost' ||
+  window.location.hostname === '127.0.0.1'
+    ? '/api'
+    : 'https://saas-growth-engine-api.onrender.com/api';
 
 export interface SessionResponse {
   accessToken: string;
