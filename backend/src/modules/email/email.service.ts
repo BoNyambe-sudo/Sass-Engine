@@ -69,7 +69,7 @@ export class EmailService {
     }
     const { error } = await this.resend.emails.send({
       from,
-      to: ['franknyambe213@gmail.com'],
+      to: [recipient],
       subject,
       text,
     });
